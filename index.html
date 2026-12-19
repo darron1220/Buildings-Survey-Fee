@@ -4,12 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>建物測量規費試算</title>
+  <meta name="description" content="依土地複丈費及建築改良物測量費收費標準（112年版）附表二、附表三試算建物第一次測量與建物複丈費">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="container">
     <h1>建物測量規費試算</h1>
     <form id="land-form">
+      <p class="hint">行政區、地段、地號僅供案件識別，不參與費用計算。</p>
       <label for="district">行政區：</label>
       <select id="district" required>
         <option value="">請選擇行政區</option>
@@ -21,7 +23,7 @@
       </select>
 
       <label for="land-number">地號：</label>
-      <input type="text" id="land-number" placeholder="地號為8碼，如264-3為02640003" required>
+      <input type="text" id="land-number" placeholder="地號為8碼，如264-3為02640003" inputmode="numeric" pattern="[0-9]{8}" required>
 
       <label for="case-type">案件類型：</label>
       <select id="case-type" required>
