@@ -2,6 +2,24 @@
 
 const $ = (id) => document.getElementById(id);
 
+// 地號正規化：台灣地號 8 碼＝母號 4 碼＋子號 4 碼，各自靠右補零。
+// 支援民眾慣用寫法：312-3、1-17、66-9、312（無子號）、03120003（已 8 碼）；
+// 全形數字／全形連字號自動轉半形，空白忽略。格式錯誤直接丟錯，不靜默算錯。
+function normalizeLandNumber(rawInput) {
+  const cleaned = String(rawInput ?? '')
+    .replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 0xFF10))
+    .replace(/－/g, '-')
+    .replace(/\s+/g, '');
+  if (/^\d{8}$/.test(cleaned)) return cleaned;
+  const match = /^(\d{1,4})(?:-(\d{1,4}))?$/.exec(cleaned);
+  if (!match) {
+    throw new Error('地號格式不正確，請輸入如 312-3 或 03120003');
+  }
+  const mother = match[1].padStart(4, '0');
+  const sub = (match[2] ?? '0').padStart(4, '0');
+  return mother + sub;
+}
+
 // 依《土地複丈費及建築改良物測量費收費標準》112 年版附表二、附表三。
 // 金額一律讀 fee_standards.json；此處只定義案件結構與計費單位口徑。
 const AREA_UNIT_NOTE = '面積單位換算：每建號每層每 50 平方公尺為 1 單位，不足 50 平方公尺以 1 單位計；樓房分層、區分所有分別計算後加總單位數再填入。';
@@ -196,9 +214,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('land-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!/^\d{8}$/.test($('land-number').value.trim())) {
-      showResult('地號需為 8 位數字格式，例如 02440000');
-      return;
+    // 地號僅供識別：填了就正規化補齊 8 碼顯示，格式錯誤只提醒、不擋計算；空白照常計算
+    const rawLandNumber = $('land-number').value.trim();
+    let landNumberNote = '';
+    if (rawLandNumber) {
+      try {
+        const normalized = normalizeLandNumber(rawLandNumber);
+        $('land-number').value = normalized;
+        landNumberNote = `地號：${normalized}${rawLandNumber !== normalized ? `（原輸入：${rawLandNumber}）` : ''}`;
+      } catch {
+        landNumberNote = '提醒：地號格式不正確，請輸入如 312-3 或 03120003（地號僅供識別，已照常計算）';
+      }
     }
     const caseType = caseTypeSelect.value;
     const def = DETAIL_DEFS[caseType]?.[detailTypeSelect.value];
@@ -213,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!Number.isFinite(v)) throw new Error(`費用資料缺少「${key}」`);
         return v;
       };
-      const lines = [];
+      const lines = landNumberNote ? [landNumberNote] : [];
       let totalFee = 0;
       const addLine = (name, qty, unit, unitFee) => {
         totalFee += qty * unitFee;
@@ -244,7 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showResult(lines.join('\n'));
     } catch (error) {
       console.error(error);
-      showResult(error.message || '費用資料讀取錯誤');
+      showResult(`${landNumberNote ? `${landNumberNote}\n` : ''}${error.message || '費用資料讀取錯誤'}`);
     }
   });
 });
